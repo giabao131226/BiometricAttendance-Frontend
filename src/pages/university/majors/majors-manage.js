@@ -7,8 +7,6 @@ import {
   Building2,
   CheckCircle,
   XCircle,
-  X,
-  Save,
 } from "lucide-react";
 import "./majors-management.css";
 import { Link, useNavigate } from "react-router-dom";
@@ -16,63 +14,48 @@ import Swal from "sweetalert2";
 import SwalAlert from "../../../components/SwalAlert/swal-alert";
 import Pagination from "../../../components/Pagination/pagination";
 
-const emptymajor = {
-  major_code: "",
-  major_name: "",
-  description: "",
-  status: "active",
-};
-
 const API_BASE_URL = (
   process.env.REACT_APP_BACKEND_URL || "http://127.0.0.1:8000"
 ).replace(/\/+$/, "");
 
 export default function MajorManagement() {
   const [majors, setMajors] = useState([]);
+  const [faculties, setFaculties] = useState([]);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [showModal, setShowModal] = useState(false);
-  const [editingmajor, setEditingmajor] = useState(null);
-  const [formData, setFormData] = useState(emptymajor);
+  const [facultyFilter, setFacultyFilter] = useState("all");
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPage, setTotalPage] = useState(1);
   const [reload, setReload] = useState(false);
-  const [overview, setOverview] = useState({});
-  const [keyword, setKeyword] = useState("");
+  const [overview, setOverview] = useState({
+    total: 0,
+    cntActive: 0,
+    cntInActive: 0,
+  });
 
   const apiUrl = API_BASE_URL;
   const navigate = useNavigate();
 
-  const handleChange = (e) => {
-    const { name, value, type, checked } = e.target;
-
-    setFormData((prev) => ({
-      ...prev,
-      [name]: type === "checkbox" ? (checked ? "active" : "inactive") : value,
-    }));
-  };
-
-  const handleSubmit = (e) => {
-    e.preventDefault();
-
-    if (editingmajor) {
-      setMajors((prev) =>
-        prev.map((item) =>
-          item.id === editingmajor.id ? { ...item, ...formData } : item,
-        ),
-      );
-    } else {
-      const newmajor = {
-        id: Date.now(),
-        ...formData,
-      };
-
-      setMajors((prev) => [...prev, newmajor]);
-    }
-
-    setShowModal(false);
-    setFormData(emptymajor);
-  };
+  // Lấy danh sách khoa để lọc
+  useEffect(() => {
+    fetch(`${apiUrl}/faculties/?limit=100`, {
+      method: "GET",
+      credentials: "include",
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data) return;
+        const list = Array.isArray(data)
+          ? data
+          : Array.isArray(data.faculties)
+            ? data.faculties
+            : Array.isArray(data.data)
+              ? data.data
+              : [];
+        setFaculties(list);
+      })
+      .catch(() => {});
+  }, [apiUrl]);
 
   const handleDelete = async (id) => {
     const result = await Swal.fire({
@@ -93,22 +76,20 @@ export default function MajorManagement() {
         credentials: "include",
       })
         .then(async (res) => {
+          const data = await res.json().catch(() => ({}));
           if (!res.ok) {
-            const data = await res.json().catch(() => ({}));
             throw new Error(
               typeof data.detail === "string"
                 ? data.detail
-                : "Không thể xóa ngành.",
+                : data.detail?.message || "Không thể xóa ngành.",
             );
           }
-
           return {
             success: true,
-            title: "Thành công",
-            message: "Đã xóa ngành.",
+            title: data.title || "Thành công",
+            message: data.message || "Đã xóa ngành.",
           };
         })
-
         .then((data) => {
           if (data.success) {
             SwalAlert({
@@ -117,7 +98,6 @@ export default function MajorManagement() {
               message: data.message,
               time: 3000,
             });
-
             setReload((prev) => !prev);
           }
         })
@@ -136,63 +116,73 @@ export default function MajorManagement() {
     setCurrentPage(page);
   }, []);
 
-  const handleStatusChange = (e) => {
-    setStatusFilter(e.target.value);
-    setCurrentPage(1);
-  };
-
   useEffect(() => {
-    fetch(`${apiUrl}/majors/`, {
+    const params = new URLSearchParams({
+      page: String(currentPage),
+      status: statusFilter,
+      faculty_id: facultyFilter,
+    });
+    if (search.trim()) {
+      params.set("keyword", search.trim());
+    }
+
+    fetch(`${apiUrl}/majors/?${params.toString()}`, {
       method: "GET",
       credentials: "include",
     })
       .then(async (res) => {
-        const data = await res.json();
-
+        const data = await res.json().catch(() => ({}));
         if (!res.ok) {
           throw new Error(
             typeof data.detail === "string"
               ? data.detail
-              : "Không thể lấy dữ liệu ngành.",
+              : data.detail?.message || "Không thể lấy dữ liệu ngành.",
           );
         }
-
         return data;
       })
-      .then((list) => {
-        // Backend trả về mảng, đổi sang đúng tên trường mà giao diện đang dùng
-        const all = list.map((m) => ({
-          ...m,
-          id: m.major_id,
-          major_code: m.major_id,
+      .then((payload) => {
+        const rawList = Array.isArray(payload)
+          ? payload
+          : Array.isArray(payload?.majors)
+            ? payload.majors
+            : [];
+
+        const normalized = rawList.map((m) => ({
+          id: m.id,
+          major_code: m.major_code ?? "",
+          major_name: m.major_name ?? "",
+          faculty_id: m.faculty_id,
+          faculty_name: m.faculty_name ?? "",
+          degree_level: m.degree_level ?? "Đại học",
+          duration: m.duration ?? 4,
           description: m.description ?? "",
           status: m.status ?? "active",
         }));
 
-        const kw = search.trim().toLowerCase();
-        const filtered = all.filter(
-          (m) =>
-            (statusFilter === "all" || m.status === statusFilter) &&
-            (!kw ||
-              m.major_code.toLowerCase().includes(kw) ||
-              m.major_name.toLowerCase().includes(kw)),
-        );
+        setMajors(normalized);
 
-        const pageSize = 10;
-        const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
-        if (currentPage > pages) setCurrentPage(pages);
-
-        setMajors(
-          filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize),
-        );
-        setTotalPage(pages);
-        setOverview({
-          total: all.length,
-          cntActive: all.filter((m) => m.status === "active").length,
-          cntInActive: all.filter((m) => m.status === "inactive").length,
-        });
+        if (!Array.isArray(payload)) {
+          setTotalPage(Math.max(1, Number(payload?.totalPage) || 1));
+          if (payload?.overview) {
+            setOverview({
+              total: payload.overview.total ?? 0,
+              cntActive: payload.overview.cntActive ?? 0,
+              cntInActive: payload.overview.cntInActive ?? 0,
+            });
+          }
+        } else {
+          setTotalPage(Math.max(1, Math.ceil(normalized.length / 10)));
+          setOverview({
+            total: normalized.length,
+            cntActive: normalized.filter((m) => m.status === "active").length,
+            cntInActive: normalized.filter((m) => m.status === "inactive")
+              .length,
+          });
+        }
       })
       .catch((ex) => {
+        setMajors([]);
         SwalAlert({
           status: "error",
           title: "Có lỗi xảy ra",
@@ -200,7 +190,7 @@ export default function MajorManagement() {
           time: 3000,
         });
       });
-  }, [apiUrl, reload, currentPage, statusFilter, search]);
+  }, [apiUrl, reload, currentPage, statusFilter, facultyFilter, search]);
 
   return (
     <div className="major-management">
@@ -256,13 +246,37 @@ export default function MajorManagement() {
             <Search size={18} />
             <input
               type="text"
-              placeholder="Tìm kiếm mã ngành, tên ngành..."
+              placeholder="Tìm kiếm mã ngành, tên ngành, khoa..."
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setCurrentPage(1);
+              }}
             />
           </div>
 
-          <select value={statusFilter} onChange={handleStatusChange}>
+          <select
+            value={facultyFilter}
+            onChange={(e) => {
+              setFacultyFilter(e.target.value);
+              setCurrentPage(1);
+            }}
+          >
+            <option value="all">Tất cả khoa</option>
+            {faculties.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.faculty_name}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={statusFilter}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setCurrentPage(1);
+            }}
+          >
             <option value="all">Tất cả trạng thái</option>
             <option value="active">Đang hoạt động</option>
             <option value="inactive">Ngừng hoạt động</option>
@@ -281,6 +295,9 @@ export default function MajorManagement() {
                 <th>STT</th>
                 <th>Mã ngành</th>
                 <th>Tên ngành</th>
+                <th>Khoa quản lý</th>
+                <th>Trình độ</th>
+                <th>Thời gian</th>
                 <th>Mô tả</th>
                 <th>Trạng thái</th>
                 <th>Thao tác</th>
@@ -291,15 +308,14 @@ export default function MajorManagement() {
               {majors.map((major, index) => (
                 <tr key={major.id}>
                   <td>{(currentPage - 1) * 10 + index + 1}</td>
-
                   <td>
                     <span className="major-code">{major.major_code}</span>
                   </td>
-
                   <td className="major-name">{major.major_name}</td>
-
+                  <td>{major.faculty_name || `#${major.faculty_id}`}</td>
+                  <td>{major.degree_level}</td>
+                  <td>{major.duration} năm</td>
                   <td className="major-description">{major.description}</td>
-
                   <td>
                     <span className={`major-status ${major.status}`}>
                       {major.status === "active"
@@ -307,7 +323,6 @@ export default function MajorManagement() {
                         : "Ngừng hoạt động"}
                     </span>
                   </td>
-
                   <td>
                     <div className="major-actions">
                       <button
@@ -317,7 +332,6 @@ export default function MajorManagement() {
                       >
                         <Pencil size={16} />
                       </button>
-
                       <button
                         className="major-action-delete"
                         title="Xóa"
@@ -332,7 +346,7 @@ export default function MajorManagement() {
 
               {majors.length === 0 && (
                 <tr>
-                  <td colSpan="6" className="major-empty">
+                  <td colSpan="9" className="major-empty">
                     Không tìm thấy ngành phù hợp
                   </td>
                 </tr>
@@ -341,90 +355,6 @@ export default function MajorManagement() {
           </table>
         </div>
       </div>
-
-      {showModal && (
-        <div className="major-modal-overlay">
-          <div className="major-modal">
-            <div className="major-modal-header">
-              <div>
-                <h3>{editingmajor ? "Cập nhật ngành" : "Thêm ngành mới"}</h3>
-                <p>Nhập thông tin ngành</p>
-              </div>
-
-              <button
-                className="major-modal-close"
-                onClick={() => setShowModal(false)}
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            <form onSubmit={handleSubmit}>
-              <div className="major-form-group">
-                <label>Mã ngành</label>
-                <input
-                  type="text"
-                  name="major_code"
-                  value={formData.major_code}
-                  onChange={handleChange}
-                  placeholder="Ví dụ: CNTT"
-                  required
-                />
-              </div>
-
-              <div className="major-form-group">
-                <label>Tên ngành</label>
-                <input
-                  type="text"
-                  name="major_name"
-                  value={formData.major_name}
-                  onChange={handleChange}
-                  placeholder="Nhập tên ngành"
-                  required
-                />
-              </div>
-
-              <div className="major-form-group">
-                <label>Mô tả</label>
-                <textarea
-                  name="description"
-                  value={formData.description}
-                  onChange={handleChange}
-                  placeholder="Nhập mô tả về ngành..."
-                  rows="4"
-                />
-              </div>
-
-              <div className="major-form-status">
-                <label>
-                  <input
-                    type="checkbox"
-                    name="status"
-                    checked={formData.status === "active"}
-                    onChange={handleChange}
-                  />
-                  Đang hoạt động
-                </label>
-              </div>
-
-              <div className="major-modal-footer">
-                <button
-                  type="button"
-                  className="major-btn-cancel"
-                  onClick={() => setShowModal(false)}
-                >
-                  Hủy
-                </button>
-
-                <button type="submit" className="major-btn-primary">
-                  <Save size={17} />
-                  {editingmajor ? "Cập nhật" : "Lưu ngành"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
 
       <Pagination
         currentPage={currentPage}

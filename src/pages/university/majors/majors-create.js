@@ -1,28 +1,57 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, Building2, Save } from "lucide-react";
 import "../../../styles/major/major-create.css";
 import SwalAlert from "../../../components/SwalAlert/swal-alert";
 
+const API_BASE_URL = (
+  process.env.REACT_APP_BACKEND_URL || "http://127.0.0.1:8000"
+).replace(/\/+$/, "");
+
+const initialForm = {
+  major_code: "",
+  major_name: "",
+  faculty_id: "",
+  degree_level: "Đại học",
+  duration: 4,
+  description: "",
+  status: "active",
+};
+
 function MajorCreate() {
   const navigate = useNavigate();
-  const apiUrl = process.env.REACT_APP_BACKEND_URL;
 
+  const [faculties, setFaculties] = useState([]);
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formData, setFormData] = useState(initialForm);
 
-  const [formData, setFormData] = useState({
-    major_code: "",
-    major_name: "",
-    description: "",
-    status: "active",
-  });
+  useEffect(() => {
+    fetch(`${API_BASE_URL}/faculties/?limit=100`, {
+      method: "GET",
+      credentials: "include",
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data) return;
+        const list = Array.isArray(data)
+          ? data
+          : Array.isArray(data.faculties)
+            ? data.faculties
+            : Array.isArray(data.data)
+              ? data.data
+              : [];
+        setFaculties(list);
+      })
+      .catch(() => {});
+  }, []);
 
   const validate = () => {
     const newErrors = {};
 
     const majorCode = formData.major_code.trim();
     const majorName = formData.major_name.trim();
+    const durationNum = Number(formData.duration);
 
     if (!majorCode) {
       newErrors.major_code = "Vui lòng nhập mã ngành!";
@@ -38,8 +67,19 @@ function MajorCreate() {
       newErrors.major_name = "Tên ngành không được vượt quá 150 ký tự!";
     }
 
-    setErrors(newErrors);
+    if (!formData.faculty_id || Number(formData.faculty_id) <= 0) {
+      newErrors.faculty_id = "Vui lòng chọn hoặc nhập khoa quản lý!";
+    }
 
+    if (!formData.degree_level.trim()) {
+      newErrors.degree_level = "Vui lòng chọn hoặc nhập trình độ đào tạo!";
+    }
+
+    if (!Number.isInteger(durationNum) || durationNum <= 0) {
+      newErrors.duration = "Thời gian đào tạo phải là số nguyên dương (năm)!";
+    }
+
+    setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
 
@@ -76,28 +116,33 @@ function MajorCreate() {
       try {
         setIsSubmitting(true);
 
-        const response = await fetch(`${apiUrl}/university/major/create`, {
+        const response = await fetch(`${API_BASE_URL}/majors/`, {
           method: "POST",
           credentials: "include",
           headers: {
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            ...formData,
             major_code: formData.major_code.trim(),
             major_name: formData.major_name.trim(),
+            faculty_id: Number(formData.faculty_id),
+            degree_level: formData.degree_level.trim(),
+            duration: Number(formData.duration),
             description: formData.description.trim(),
+            status: formData.status,
           }),
         });
 
-        const data = await response.json();
-        console.log(data);
+        const data = await response.json().catch(() => ({}));
 
         if (!response.ok) {
           throw {
             title: data.detail?.title || "Tạo ngành thất bại!",
             message:
-              data.detail?.message || "Không thể tạo ngành. Vui lòng thử lại.",
+              typeof data.detail === "string"
+                ? data.detail
+                : data.detail?.message ||
+                  "Không thể tạo ngành. Vui lòng thử lại.",
           };
         }
 
@@ -108,14 +153,7 @@ function MajorCreate() {
             message: data.message,
             time: 3000,
           });
-
-          setFormData({
-            major_code: "",
-            major_name: "",
-            description: "",
-            status: "active",
-          });
-
+          setFormData(initialForm);
           setErrors({});
         } else {
           SwalAlert({
@@ -137,7 +175,7 @@ function MajorCreate() {
         setIsSubmitting(false);
       }
     },
-    [formData, apiUrl, isSubmitting],
+    [formData, isSubmitting],
   );
 
   return (
@@ -173,7 +211,7 @@ function MajorCreate() {
             </div>
             <div>
               <h3>Thông tin ngành</h3>
-              <p>Các thông tin cơ bản của ngành</p>
+              <p>Các thông tin cơ bản, khoa quản lý và thời gian đào tạo</p>
             </div>
           </div>
 
@@ -183,18 +221,16 @@ function MajorCreate() {
                 <label htmlFor="major_code">
                   Mã ngành <span>*</span>
                 </label>
-
                 <input
                   id="major_code"
                   name="major_code"
                   type="text"
-                  placeholder="Ví dụ: CNTT"
+                  placeholder="Ví dụ: 7480201"
                   maxLength={20}
                   value={formData.major_code}
                   onChange={handleChange}
                   className={errors.major_code ? "is-invalid" : ""}
                 />
-
                 {errors.major_code ? (
                   <small className="text-danger">{errors.major_code}</small>
                 ) : (
@@ -206,18 +242,16 @@ function MajorCreate() {
                 <label htmlFor="major_name">
                   Tên ngành <span>*</span>
                 </label>
-
                 <input
                   id="major_name"
                   name="major_name"
                   type="text"
-                  placeholder="Ví dụ: ngành Công nghệ thông tin"
+                  placeholder="Ví dụ: Công nghệ thông tin"
                   maxLength={150}
                   value={formData.major_name}
                   onChange={handleChange}
                   className={errors.major_name ? "is-invalid" : ""}
                 />
-
                 {errors.major_name ? (
                   <small className="text-danger">{errors.major_name}</small>
                 ) : (
@@ -226,18 +260,100 @@ function MajorCreate() {
               </div>
             </div>
 
+            <div className="major-create-row">
+              <div className="major-create-field">
+                <label htmlFor="faculty_id">
+                  Khoa quản lý <span>*</span>
+                </label>
+                {faculties.length > 0 ? (
+                  <select
+                    id="faculty_id"
+                    name="faculty_id"
+                    value={formData.faculty_id}
+                    onChange={handleChange}
+                    className={errors.faculty_id ? "is-invalid" : ""}
+                  >
+                    <option value="">-- Chọn khoa --</option>
+                    {faculties.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.faculty_name}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    id="faculty_id"
+                    name="faculty_id"
+                    type="number"
+                    min="1"
+                    placeholder="Nhập ID khoa (ví dụ: 1)"
+                    value={formData.faculty_id}
+                    onChange={handleChange}
+                    className={errors.faculty_id ? "is-invalid" : ""}
+                  />
+                )}
+                {errors.faculty_id ? (
+                  <small className="text-danger">{errors.faculty_id}</small>
+                ) : (
+                  <small>Khoa trực thuộc quản lý ngành đào tạo.</small>
+                )}
+              </div>
+
+              <div className="major-create-field">
+                <label htmlFor="degree_level">
+                  Trình độ đào tạo <span>*</span>
+                </label>
+                <select
+                  id="degree_level"
+                  name="degree_level"
+                  value={formData.degree_level}
+                  onChange={handleChange}
+                  className={errors.degree_level ? "is-invalid" : ""}
+                >
+                  <option value="Đại học">Đại học</option>
+                  <option value="Cao đẳng">Cao đẳng</option>
+                  <option value="Thạc sĩ">Thạc sĩ</option>
+                  <option value="Tiến sĩ">Tiến sĩ</option>
+                </select>
+                {errors.degree_level ? (
+                  <small className="text-danger">{errors.degree_level}</small>
+                ) : (
+                  <small>Bậc / trình độ đào tạo của ngành.</small>
+                )}
+              </div>
+
+              <div className="major-create-field">
+                <label htmlFor="duration">
+                  Thời gian đào tạo (năm) <span>*</span>
+                </label>
+                <input
+                  id="duration"
+                  name="duration"
+                  type="number"
+                  min="1"
+                  max="10"
+                  value={formData.duration}
+                  onChange={handleChange}
+                  className={errors.duration ? "is-invalid" : ""}
+                />
+                {errors.duration ? (
+                  <small className="text-danger">{errors.duration}</small>
+                ) : (
+                  <small>Số năm đào tạo tiêu chuẩn (ví dụ: 4).</small>
+                )}
+              </div>
+            </div>
+
             <div className="major-create-field">
               <label htmlFor="description">Mô tả</label>
-
               <textarea
                 id="description"
                 name="description"
                 placeholder="Nhập mô tả về ngành..."
-                rows={5}
+                rows={4}
                 value={formData.description}
                 onChange={handleChange}
               />
-
               <small>
                 Thông tin giới thiệu về chức năng và lĩnh vực đào tạo của ngành.
               </small>

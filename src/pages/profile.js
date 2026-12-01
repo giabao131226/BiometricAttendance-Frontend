@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import "./university/majors/majors-management.css";
 import SwalAlert from "../components/SwalAlert/swal-alert";
+
 const API_BASE_URL = (
   process.env.REACT_APP_BACKEND_URL || "http://localhost:8000"
 ).replace(/\/+$/, "");
