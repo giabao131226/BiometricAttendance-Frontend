@@ -11,7 +11,7 @@ import {
   Network,
   BookOpen,
   UserCog,
-  ChartNoAxesCombined,
+  ChartNoAxesCombined
 } from "lucide-react";
 import "./sidebar.css";
 
@@ -78,6 +78,20 @@ export default function Sidebar({ role, isCollapsed, isMobileOpen }) {
           },
         ],
       },
+      {
+        label: "Quản Lý Tài Khoản",
+        key: "accounts",
+        icon: UserCog,
+        children: [
+          {
+            label: "Tài Khoản Giảng Viên",
+            key: "lectures",
+            link: "/university/account/lectures",
+            icon: UserCog
+          }
+        ]
+
+      }
     ],
   };
 

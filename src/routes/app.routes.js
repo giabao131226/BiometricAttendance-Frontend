@@ -2,6 +2,9 @@
 import LayoutDefault from "../layouts/default/layout-default";
 import LayoutProtected from "../layouts/protected/layout-protected";
 import StudentHome from "../pages/students/home/home";
+import LectureAccountManage from "../pages/university/accounts/lecture/lecture-account-manage";
+import LectureCreate from "../pages/university/accounts/lecture/lecture-create";
+import LectureEdit from "../pages/university/accounts/lecture/lecture-edit";
 import DepartmentCreate from "../pages/university/departments/department-create";
 import DepartmentEdit from "../pages/university/departments/department-edit";
 import DepartmentManagement from "../pages/university/departments/department-manage";
@@ -98,6 +101,28 @@ export const routes = [
                   {
                     path: "edit/:id",
                     element: <SubjectEdit />
+                  }
+                ]
+              },
+              {
+                path: "account",
+                children: [
+                  {
+                    path: "lectures",
+                    children: [
+                      {
+                        index: true,
+                        element: <LectureAccountManage />
+                      },
+                      {
+                        path: "create",
+                        element: <LectureCreate />
+                      },
+                      {
+                        path: "edit/:id",
+                        element: <LectureEdit />
+                      }
+                    ]
                   }
                 ]
               }
