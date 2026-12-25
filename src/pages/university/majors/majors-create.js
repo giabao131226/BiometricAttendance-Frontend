@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, Building2, Save } from "lucide-react";
-import "../../../styles/major/major-create.css";
+import "../../../styles/university/create.css";
 import SwalAlert from "../../../components/SwalAlert/swal-alert";
 
 const API_BASE_URL = (
@@ -18,7 +18,7 @@ const initialForm = {
   status: "active",
 };
 
-function MajorCreate() {
+export default function MajorCreate() {
   const navigate = useNavigate();
 
   const [faculties, setFaculties] = useState([]);
@@ -408,5 +408,3 @@ function MajorCreate() {
     </div>
   );
 }
-
-export default MajorCreate;

@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Building2, Save } from "lucide-react";
-import "../../../styles/major/major-create.css";
+import "../../../styles/university/create.css";
 import SwalAlert from "../../../components/SwalAlert/swal-alert";
 
 const API_BASE_URL = (
   process.env.REACT_APP_BACKEND_URL || "http://127.0.0.1:8000"
 ).replace(/\/+$/, "");
 
-function MajorEdit() {
+export default function MajorEdit() {
   const { id } = useParams();
   const navigate = useNavigate();
 
@@ -430,4 +430,4 @@ function MajorEdit() {
   );
 }
 
-export default MajorEdit;
+

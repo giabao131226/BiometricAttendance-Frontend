@@ -1,4 +1,4 @@
-import api from "./client";
+import api from "../client";
 
 export const getMajors = () => api.get("/majors/").then((r) => r.data);
 export const createMajor = (data) =>

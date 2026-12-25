@@ -6,7 +6,7 @@ import {
   Building2,
   GraduationCap,
 } from "lucide-react";
-import "./university/majors/majors-management.css";
+import "./university/management.css";
 import SwalAlert from "../components/SwalAlert/swal-alert";
 
 const API_BASE_URL = (
