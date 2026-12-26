@@ -1,4 +1,5 @@
 
+import ChangePassword from "../components/ChangePassword/change-password";
 import LayoutDefault from "../layouts/default/layout-default";
 import LayoutProtected from "../layouts/protected/layout-protected";
 import StudentHome from "../pages/students/home/home";
@@ -138,6 +139,10 @@ export const routes = [
       {
         path: "login",
       },
+      {
+        path: "change-password",
+        element: <ChangePassword />
+      }
     ],
   },
 ];
